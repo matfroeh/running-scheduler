@@ -21,11 +21,11 @@ export const signUp = asyncHandler(async (req, res, next) => {
     const token = jwt.sign(payload, secret, tokenOptions);
     // const checkCookieValue = true;
 
-    const isProduction = process.env.NODE_ENV === "production";
+    const crossSite = process.env.COOKIE_CROSS_SITE === "true";
     const tokenCookieOptions = {
       httpOnly: true,
-      sameSite: isProduction ? "None" : "Lax",
-      secure: isProduction,
+      sameSite: crossSite ? "None" : "Lax",
+      secure: crossSite,
       expires: new Date(Date.now() + 28 * 24 * 60 * 60 * 1000), // 28 days
       // overwrite: true,
     };
@@ -66,12 +66,12 @@ export const login = asyncHandler(async (req, res, next) => {
     );
     // const checkCookieValue = true;
 
-    const isProduction = process.env.NODE_ENV === "production";
-
+    
+    const crossSite = process.env.COOKIE_CROSS_SITE === "true";
     const tokenCookieOptions = {
       httpOnly: true,
-      sameSite: isProduction ? "None" : "Lax",
-      secure: isProduction,
+      sameSite: crossSite ? "None" : "Lax",
+      secure: crossSite,
       expires: new Date(Date.now() + 28 * 24 * 60 * 60 * 1000), // 28 days
       // path: "/", // Same path as used when setting
       // domain: "running-scheduler-backend.onrender.com",
