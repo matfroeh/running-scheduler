@@ -1,0 +1,22 @@
+services:
+  backend:
+    build: ./be-running-scheduler
+    env_file:
+      - ./be-running-scheduler/.env
+    restart: unless-stopped
+    environment:
+      - PORT=3000
+    # nginx conf currently strips the api/
+    # ports:
+      # - 3000:3000
+
+  nginx:
+    build:
+      context: .
+      dockerfile: ./fe-running-scheduler/Dockerfile
+      args:
+        VITE_APP_RUNNING_SCHEDULER_API_URL: /api
+    ports:
+      - "80:80"
+    depends_on:
+      - backend

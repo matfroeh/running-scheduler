@@ -25,5 +25,8 @@
   },
   "devDependencies": {
     "dotenv": "^16.4.5"
+  },
+  "allowScripts": {
+    "bcrypt@6.0.0": true
   }
 }
