@@ -1,10 +1,5 @@
-import mongoose from "mongoose";
+import { openDatabase } from "./openDatabase.js";
 
-try {
-  console.log(process.env.MONGO_URI)
-  const client = await mongoose.connect(process.env.MONGO_URI, {dbName: 'runningApp'});
-  // console.log(`Connected to MongoDB @ ${client.connection.host}`);
-} catch (error) {
-  console.error("Failed to connect to MongoDB:", error);
-  process.exit(1);
-}
+export const db = openDatabase(
+  process.env.DATABASE_PATH ?? "./data/running-scheduler.db"
+);

@@ -5,7 +5,10 @@
   "type": "module",
   "scripts": {
     "dev": "node -r dotenv/config --watch index.js",
-    "start": "node index.js"
+    "start": "node index.js",
+    "test": "node --test",
+    "db:generate": "drizzle-kit generate",
+    "db:backup": "node db/backup.js"
   },
   "keywords": [],
   "author": "",
@@ -13,20 +16,23 @@
   "description": "",
   "dependencies": {
     "bcrypt": "^6.0.0",
+    "better-sqlite3": "^13.2.0",
     "cors": "^2.8.6",
+    "drizzle-orm": "^0.45.4",
     "express": "^4.21.1",
     "express-rate-limit": "^8.7.1",
     "helmet": "^8.3.0",
     "joi": "^17.13.3",
     "jsonwebtoken": "^9.0.3",
-    "mongoose": "^9.11.4",
     "multer": "^2.5.0",
     "sharp": "^0.35.5"
   },
   "devDependencies": {
-    "dotenv": "^16.4.5"
+    "dotenv": "^16.4.5",
+    "drizzle-kit": "^0.31.11"
   },
   "allowScripts": {
-    "bcrypt@6.0.0": true
+    "bcrypt@6.0.0": true,
+    "better-sqlite3": true
   }
 }

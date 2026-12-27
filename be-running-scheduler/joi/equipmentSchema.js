@@ -1,21 +1,23 @@
-import Joi from 'joi';
+import Joi from "joi";
+import { calendarDay, optionalText } from "./common.js";
 
-const equipmentSchema = Joi.object({
-  _id: Joi.string().optional(),
-  owner: Joi.string().optional(), // ObjectId of user
-  name: Joi.string().required(),
-  type: Joi.string().required(),
-  brand: Joi.string().allow("").optional(),
-  model: Joi.string().allow("").optional(),
-  image: Joi.string().allow(null).optional(), // Assuming ObjectId as a string reference to Image
-  distance: Joi.number().min(0).default(0).required(),
-  inUseSince: Joi.date().default(Date.now).required(),
-  time: Joi.number().min(0).default(0).required(),
-  status: Joi.string().valid("active", "inactive").default("active").required(),
-  description: Joi.string().allow("").optional(),
-  createdAt: Joi.date().default(Date.now),
-  updatedAt: Joi.date().default(Date.now),
-  __v: Joi.number().optional(),
+// distance and duration are totals including the linked runs
+const fields = {
+  name: Joi.string(),
+  type: Joi.string(),
+  status: Joi.string().valid("active", "retired"),
+  brand: optionalText(),
+  model: optionalText(),
+  description: optionalText(),
+  imageId: Joi.string().allow(null),
+  inUseSince: calendarDay().allow(null),
+  distance: Joi.number().integer().min(0),
+  duration: Joi.number().integer().min(0),
+};
+
+export const createEquipmentSchema = Joi.object({
+  ...fields,
+  name: fields.name.required(),
+  type: fields.type.required(),
 });
-
-export default equipmentSchema;
+export const updateEquipmentSchema = Joi.object(fields).min(1);

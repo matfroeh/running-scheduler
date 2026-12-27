@@ -24,3 +24,7 @@ dist-ssr
 *.njsproj
 *.sln
 *.sw?
+
+# Local data and MongoDB dump (contains personal data)
+dump/
+data/
