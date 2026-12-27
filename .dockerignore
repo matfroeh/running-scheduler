@@ -1,0 +1,6 @@
+data/
+be-running-scheduler/
+**/node_modules
+**/.env*
+**/dist
+.git

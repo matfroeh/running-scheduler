@@ -16,16 +16,17 @@ Create `be-running-scheduler/.env` (see below), then:
 docker compose up --build -d
 ```
 
-The app runs at http://localhost. The data is stored in a SQLite file in the Docker volume `db-data`, which survives rebuilding the containers. `docker compose down -v` deletes it.
+The app runs at http://localhost. The data is stored in the SQLite file `data/running-scheduler.db`, which is not in git. The `data` folder must belong to the user with the id 1000 (the `node` user in the container).
 
 ### Backup
 
 Works while the app is running:
 
 ```sh
-docker compose exec backend npm run db:backup -- /app/data/backup.db
-docker compose cp backend:/app/data/backup.db ./running-scheduler-backup.db
+docker compose exec backend npm run db:backup
 ```
+
+This writes a copy to `data/backups/`. Do not copy the database file itself while the app is running, as the latest changes can still be in the `-wal` file next to it.
 
 ## Development
 
@@ -66,12 +67,11 @@ npm run audit    # reports oddities in the data
 npm run import   # creates and verifies ./dump/running-scheduler.db
 ```
 
-Put the new database into the Docker volume, from the main folder. **This replaces the data in the volume:**
+Use the new database, from the main folder. **This replaces the current data:**
 
 ```sh
 docker compose down
-docker compose run --rm --no-deps \
-  -v ./be-running-scheduler/scripts/migrate-mongo/dump/running-scheduler.db:/import.db:ro \
-  backend sh -c 'rm -f "$DATABASE_PATH"* && cp /import.db "$DATABASE_PATH"'
+rm -f data/running-scheduler.db*
+cp be-running-scheduler/scripts/migrate-mongo/dump/running-scheduler.db data/
 docker compose up --build -d
 ```
