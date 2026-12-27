@@ -1,39 +1,31 @@
 import jwt from "jsonwebtoken";
 import ErrorResponse from "../utils/ErrorResponse.js";
 import asyncHandler from "../utils/asyncHandler.js";
+import { findUserById } from "../db/repositories/userRepository.js";
+
+const readUserId = (req) => {
+  const token = req.headers.cookie
+    ?.split(";")
+    .map((cookie) => cookie.trim())
+    .find((cookie) => cookie.startsWith("auth="))
+    ?.slice("auth=".length);
+  try {
+    return jwt.verify(token, process.env.JWT_SECRET).userId;
+  } catch {
+    return undefined;
+  }
+};
 
 const verifyTokenMiddleware = asyncHandler(async (req, res, next) => {
-  try {
-    // console.log("headers:", req.headers);
-    // console.log("body:", req.body);   
-    // const { headers: { authorization }} = req;
-    let cookie = req.headers.cookie;
-    // console.log("Headers:", req.headers);    
-    
-    // console.log("Cookie:", cookie);
-    if (!cookie) throw new ErrorResponse("Unauthorized", 401);
+  const userId = readUserId(req);
+  // Also rejects sessions of deleted users
+  const user = userId && (await findUserById(userId));
+  if (!user) throw new ErrorResponse("Unauthorized", 401);
 
-    const token = cookie
-      .split(";")
-      .map((cookie) => cookie.trim())
-      .find((cookie) => cookie.startsWith("auth="))
-      .split("=")[1];
-    if (!token) throw new ErrorResponse("Unauthorized", 401);
-    // console.log("Token:", token);
-
-    const secret = process.env.JWT_SECRET; // This will come from the server environment
-    const { userId, userRole } = jwt.verify(token, secret); // Get the payload if verification is successful
-    // console.log("User ID:", userId);
-    
-    if (!userId) throw new ErrorResponse("Unauthorized", 401);
-
-    req.userId = userId; // Create property in request object
-    req.userRole = userRole;
-
-    next(); // Call next handler
-  } catch (e) {
-    next(e);
-  }
+  req.user = user;
+  req.userId = user.id;
+  req.userRole = user.role;
+  next();
 });
 
 export default verifyTokenMiddleware;

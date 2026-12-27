@@ -1,24 +1,34 @@
 import { Router } from "express";
 import verifyTokenMiddleware from "../middleware/verifyTokenMiddleware.js";
+import demoProtectionMiddleware from "../middleware/demoProtectionMiddleware.js";
 import validateJOI from "../middleware/validateJOI.js";
 import {
-  signUp,
-  login,
-  me,
-  logout,
   changePassword,
+  deleteMe,
+  login,
+  logout,
+  me,
+  signUp,
+  updateMe,
 } from "../controllers/authController.js";
-import { userSchema, loginSchema } from "../joi/userSchema.js";
-import demoProtectionMiddleware from "../middleware/demoProtectionMiddleware.js";
+import {
+  changePasswordSchema,
+  loginSchema,
+  updateUserSchema,
+  userSchema,
+} from "../joi/userSchema.js";
 
 const authRouter = Router();
 
-authRouter.route("/signup").post(validateJOI(userSchema), signUp);
-authRouter.route("/login").post(validateJOI(loginSchema), login);
+authRouter.post("/signup", validateJOI(userSchema), signUp);
+authRouter.post("/login", validateJOI(loginSchema), login);
+authRouter.get("/logout", logout);
 authRouter
   .route("/me")
-  .get(verifyTokenMiddleware, me)
-  .put(verifyTokenMiddleware, demoProtectionMiddleware, changePassword);
-authRouter.route("/logout").get(logout);
+  .all(verifyTokenMiddleware, demoProtectionMiddleware)
+  .get(me)
+  .put(validateJOI(changePasswordSchema), changePassword)
+  .patch(validateJOI(updateUserSchema), updateMe)
+  .delete(deleteMe);
 
 export default authRouter;

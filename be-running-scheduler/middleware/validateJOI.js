@@ -1,8 +1,11 @@
-import ErrorResponse from '../utils/ErrorResponse.js';
+import ErrorResponse from "../utils/ErrorResponse.js";
 
-const validateJOI = schema => (req, res, next) => {
-  const { error } = schema.validate(req.body);
-  return error ? next(new ErrorResponse(error.message, 400)) : next();
+// Validates (and converts) req.body or another part of the request
+const validateJOI = (schema, part = "body") => (req, res, next) => {
+  const { error, value } = schema.validate(req[part]);
+  if (error) return next(new ErrorResponse(error.message, 400));
+  req[part] = value;
+  next();
 };
 
 export default validateJOI;
