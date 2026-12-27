@@ -36,6 +36,17 @@ export const slotDay = (startDate, week, day) => {
   return isoDay(roundToDay(startDate) + ((weekNumber - 1) * 7 + offset) * DAY_MS);
 };
 
+// Uploaded runs have a real start time, which decides the day. The old app put some
+// of them one day too late in blocks crossing the change to summer time.
+const TIME_ZONE = "Europe/Berlin";
+export const runDay = (log, { week, day, entry }) =>
+  isEmpty(entry.totalTime)
+    ? slotDay(log.meta.startDate, week, day)
+    : entry.date.toLocaleDateString("sv-SE", { timeZone: TIME_ZONE });
+
+// Names on runs that no longer match because the equipment was renamed
+const RENAMED_EQUIPMENT = { "Cloud X4": "Cloud X 4" };
+
 // Lists the days with content. Days with only a date are placeholders.
 export const filledDays = (calendar) =>
   Object.entries(calendar?.weeks ?? {}).flatMap(([week, { days }]) =>
@@ -117,7 +128,9 @@ export const transform = ({ users, schedules, runs, equipment, images }) => {
 
   const linkEquipment = (run, name) => {
     const mapKey = `${run.userId}|${name}`;
-    let item = equipmentByName.get(mapKey);
+    let item =
+      equipmentByName.get(mapKey) ??
+      equipmentByName.get(`${run.userId}|${RENAMED_EQUIPMENT[name]}`);
     if (!item) {
       // Was deleted in the old app, the run only kept its name
       item = {
@@ -166,7 +179,7 @@ export const transform = ({ users, schedules, runs, equipment, images }) => {
       const run = {
         id: uuidv7(), userId, journalId: journal.id,
         title: text(entry.name) ?? text(entry.type) ?? "Run",
-        localDate: slotDay(log.meta.startDate, week, day),
+        localDate: runDay(log, { week, day, entry }),
         // Only uploaded runs have a real start time
         startedAt: isEmpty(entry.totalTime) ? null : entry.date,
         type: text(entry.type), notes: text(entry.comments),

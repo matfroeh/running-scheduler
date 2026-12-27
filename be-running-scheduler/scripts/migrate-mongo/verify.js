@@ -1,5 +1,5 @@
 // Compares the SQLite database with the dump. Reads the totals from both sides separately.
-import { filledDays, number, slotDay } from "./transform.js";
+import { filledDays, number, runDay } from "./transform.js";
 
 const sum = (list, pick) => list.reduce((total, item) => total + (number(pick(item)) ?? 0), 0);
 
@@ -45,7 +45,7 @@ export const verify = (db, dump, rows) => {
     compare(`block ${legacyId} distance`, sum(runs, (d) => d.entry.distance) * 1000, r.distance, runs.length / 2);
     compare(`block ${legacyId} duration`, sum(runs, (d) => d.entry.duration), r.duration, runs.length / 2);
     const days = all("select local_date from runs where journal_id = ? order by local_date", id).map((x) => x.local_date).join();
-    if (days !== runs.map((d) => slotDay(log.meta.startDate, d.week, d.day)).sort().join())
+    if (days !== runs.map((d) => runDay(log, d)).sort().join())
       problems.push(`block ${legacyId}: runs are on different days`);
     checkedRuns += runs.length;
   }
