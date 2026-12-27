@@ -6,6 +6,9 @@ services:
     restart: unless-stopped
     environment:
       - PORT=3000
+      - DATABASE_PATH=/app/data/running-scheduler.db
+    volumes:
+      - db-data:/app/data
     # nginx conf currently strips the api/
     # ports:
       # - 3000:3000
@@ -20,3 +23,6 @@ services:
       - "80:80"
     depends_on:
       - backend
+
+volumes:
+  db-data:
