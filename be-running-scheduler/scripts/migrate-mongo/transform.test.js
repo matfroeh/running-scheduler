@@ -58,6 +58,24 @@ test("keeps equipment totals and restores deleted equipment as hidden", () => {
   assert.ok(old.deletedAt);
 });
 
+test("uploaded runs get the day of their start time", () => {
+  const dump = sample();
+  // Was started on Monday 31 March, but stored on Tuesday
+  dump.runs[0].weeks.week2.days.day2 = { date: new Date("2025-03-31T06:00:00Z"), name: "Shifted", distance: 9, totalTime: 3000 };
+  const { rows, problems } = run(dump);
+  assert.deepEqual(problems, []);
+  assert.equal(rows.runs.find((r) => r.title === "Shifted").localDate, "2025-03-31");
+});
+
+test("links runs to renamed equipment", () => {
+  const dump = sample();
+  dump.equipment[0].name = "Cloud X 4";
+  dump.runs[0].weeks.week1.days.day1.equipment = "Cloud X4";
+  const { rows, problems } = run(dump);
+  assert.deepEqual(problems, []);
+  assert.equal(rows.links[0].equipmentId, rows.equipment[0].id);
+});
+
 test("reports documents without a user", () => {
   const dump = sample();
   dump.equipment.push({ ...dump.equipment[0], _id: new ObjectId(), owner: new ObjectId() });
