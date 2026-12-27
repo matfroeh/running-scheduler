@@ -1,22 +1,17 @@
 import { useNavigate } from "react-router";
 import { useAuth } from "@/context";
-import { useFetchUserProfile } from "@/lib/hooks";
-import { arrayBufferToBase64 } from "@/lib/utils";
+import { getImageUrl } from "@/data";
 import {
     NavBarDropDownMenu,
     NavBarNavButtons,
     NavBarMobileDropDown,
     NavBarLogoButton,
 } from "@/components/NavBar";
-import { Image } from "@/types";
 import { navBarGradient } from "@/components/misc/tailwind-classes";
 
 const NavBar = () => {
     const { user, logOut } = useAuth();
     const navigate = useNavigate();
-    const { image } = useFetchUserProfile(user) as {
-        image: Image | undefined;
-    };
 
     const handleLogOut = () => {
         logOut();
@@ -31,11 +26,8 @@ const NavBar = () => {
     };
 
     // load user's profile image or default image
-    const imageUrl = image
-        ? `data:${image.img.contentType};base64,${arrayBufferToBase64(
-              image.img.data.data
-          )}`
-        : "/shoe-colorful-placeholder.png";
+    const imageUrl =
+        getImageUrl(user?.profileImageId) ?? "/shoe-colorful-placeholder.png";
 
     return (
         <div className={`navbar z-50 pb-1 ` + navBarGradient}>

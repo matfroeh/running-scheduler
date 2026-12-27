@@ -24,10 +24,10 @@ const CalendarWeekRow = ({
   const navigate = useNavigate();
 
   const openRunCard = (id, weekNumber, day) => {
-    navigate(`runs/${weekNumber}/${day}/${id}`);
+    navigate(`runs/${weekNumber}/${day}/${id ?? "new"}`);
   };
   const openTrainingCard = (id, weekNumber, day) => {
-    navigate(`schedule/${weekNumber}/${day}/${id}`);
+    navigate(`schedule/${weekNumber}/${day}/${id ?? "new"}`);
   };
 
   const runDataByDay = (day) => {
@@ -59,7 +59,6 @@ const CalendarWeekRow = ({
             {!hideSchedule && (
               <>
                 <TrainingCard
-                  key={data._id}
                   data={data}
                   openTrainingCard={() =>
                     openTrainingCard(data._id, weekNumber, day)
@@ -72,7 +71,6 @@ const CalendarWeekRow = ({
               </>
             )}
             <RunCard
-              key={runDataByDay(day)._id}
               data={runDataByDay(day)}
               openRunCard={() =>
                 openRunCard(runDataByDay(day)._id, weekNumber, day)

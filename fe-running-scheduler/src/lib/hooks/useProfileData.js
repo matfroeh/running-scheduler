@@ -1,16 +1,13 @@
 import { useAuth } from "@/context";
 import { useState, useCallback } from "react";
 import { useNavigate } from "react-router";
-import { updateUser, deleteUser, deleteImageById } from "@/data";
-import { useFetchUserProfile } from "@/lib/hooks";
-import { uploadImage } from "@/lib/utils";
+import { updateUser, deleteUser, getImageUrl, uploadImage } from "@/data";
 import { toast } from "react-toastify";
 
 export const useProfileData = () => {
   const { user, setUser, logOut } = useAuth();
   const [selectedFile, setSelectedFile] = useState(null);
   const [imageUrl, setImageUrl] = useState("");
-  const { image } = useFetchUserProfile(user);
   const navigate = useNavigate();
 
   const handleImageChange = useCallback(async (e) => {
@@ -23,42 +20,21 @@ export const useProfileData = () => {
     setSelectedFile(file);
   }, []);
 
-  const handleImageUpload = async () => {
-    const data = await uploadImage(selectedFile, user, "profilePicture");
-    setSelectedFile(null);
-    return data;
-  };
-
   const handleUpdate = async () => {
-    let newImageId = null;
-
     try {
-      // upload new image, get new image id, and delete old image (ToDo: avoid in future by simply updating image)
+      // The picture is the only thing that can be changed here.
+      // The backend deletes the replaced image.
       if (selectedFile) {
-        newImageId = await handleImageUpload();
-
-        if (!newImageId) throw new Error("Error uploading image");
-        if (user.profilePicture) handleDeleteOldImage(user.profilePicture);
+        const profileImageId = await uploadImage(selectedFile, "profilePicture");
+        setUser(await updateUser({ profileImageId }));
+        setSelectedFile(null);
       }
-      const updatedUserData = { ...user };
-      if (newImageId) updatedUserData.profilePicture = newImageId;
-
-      const updatedUser = await updateUser(user.userId, updatedUserData);
-      if (updatedUser.error) throw new Error("Error updating user" + updatedUser.error);
-
-      setUser(updatedUser);
       toast.success("Successfully updated profile");
       navigate(-1);
     } catch (error) {
       toast.error(`Error: ${error.message}`);
     }
   };
-
-  const handleDeleteOldImage = useCallback(async (imageId) => {
-    if (imageId) {
-      await deleteImageById(imageId);
-    }
-  }, []);
 
   const deleteAccount = async () => {
     const confirmDelete = window.confirm(
@@ -71,14 +47,12 @@ export const useProfileData = () => {
       );
       if (!confirmDelete) return;
     }
-    const response = await deleteUser(user.userId);
-    // console.log("response", response);
-
-    if (response.status === 200) {
+    try {
+      await deleteUser();
       toast.success("Account deleted successfully");
       logOut();
-    } else {
-      toast.error("Error deleting account");
+    } catch (error) {
+      toast.error(`Error deleting account: ${error.message}`);
     }
   };
 
@@ -87,7 +61,7 @@ export const useProfileData = () => {
     handleUpdate,
     deleteAccount,
     imageUrl,
-    image,
+    image: getImageUrl(user.profileImageId),
     handleImageChange,
   };
 };

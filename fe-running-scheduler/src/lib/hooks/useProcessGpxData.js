@@ -1,15 +1,18 @@
 import { useEffect, useState } from "react";
 import { processGpxData } from "@/lib";
 import { findDayObjectByDate, readMultipleFiles } from "@/lib/utils";
-import { updateRunCalendar } from "@/data";
+import { runsApi } from "@/data";
+import { toUploadedRunPayload } from "@/lib/journalAdapter";
+import { useQueryClient } from "@tanstack/react-query";
 import { toast } from "react-toastify";
 import { useNavigate } from "react-router";
 
-export const useProcessGpxData = (runningData, setRunningData) => {
+export const useProcessGpxData = (runningData, handleSetRun) => {
     const [fileContents, setFileContents] = useState([]);
     const [isLoading, setIsLoading] = useState(false);
 
     const navigate = useNavigate();
+    const queryClient = useQueryClient();
 
     // This function reads the content of multiple files and sets them to the state
     const handleGpxFileChange = (event) => {
@@ -26,62 +29,58 @@ export const useProcessGpxData = (runningData, setRunningData) => {
 
         const processData = async () => {
             setIsLoading(true);
+            // runs saved in this loop: "week/day" -> run, as runningData does not change meanwhile
+            const saved = {};
             for (const content of fileContents) {
                 try {
                     const newRunningData = processGpxData(content);
+                    const values = toUploadedRunPayload(newRunningData);
                     // check if the date is within the current calendar
                     const [week, day] = findDayObjectByDate(
-                        newRunningData.date,
+                        values.localDate,
                         runningData
                     );
-
-                    if (week && day) {
-                        // Check if the day already has a run by at least checking the distance
-                        if (runningData.weeks[week].days[day].distance > 0) {
-                            const confirm = window.confirm(
-                                `There is already a run on ${newRunningData.date.slice(
-                                    0,
-                                    10
-                                )}. Do you want to overwrite it?`
-                            );
-                            if (!confirm) {
-                                continue;
-                            }
-                        }
-                        const updatedRunningData = { ...runningData };
-                        updatedRunningData.weeks[week].days[day] =
-                            newRunningData;
-                        // console.log(
-                        //     "Updated Running Data:",
-                        //     updatedRunningData
-                        // );
-
-                        const response = await updateRunCalendar(
-                            updatedRunningData,
-                            runningData._id,
-                            signal
-                        );
-                        // console.log(response);
-                        if (response) {
-                            setRunningData(updatedRunningData);
-                            toast.success(
-                                `New run from ${newRunningData.date.slice(
-                                    0,
-                                    10
-                                )} added successfully`
-                            );
-                            // Single uploaded file: directly go to run details modal
-                            if (fileContents.length === 1) {
-                                navigate(`runs/${week}/${day}/new`);
-                            }
-                        }
-                    } else {
+                    if (!week || !day) {
                         toast.error(
-                            `${newRunningData.date.slice(
-                                0,
-                                10
-                            )} is outside of the current calendar`
+                            `${values.localDate} is outside of the current calendar`
                         );
+                        continue;
+                    }
+
+                    const existing =
+                        saved[`${week}/${day}`] ??
+                        runningData.weeks[week].days[day];
+                    // Check if the day already has a run by at least checking the distance
+                    if (
+                        existing.distance > 0 &&
+                        !window.confirm(
+                            `There is already a run on ${values.localDate}. Do you want to overwrite it?`
+                        )
+                    ) {
+                        continue;
+                    }
+
+                    const run = existing._id
+                        ? await runsApi.update(existing._id, values, signal)
+                        : await runsApi.create(
+                              { ...values, journalId: runningData._id },
+                              signal
+                          );
+                    saved[`${week}/${day}`] = {
+                        _id: run.id,
+                        distance: run.distance,
+                    };
+                    handleSetRun(run);
+                    queryClient.invalidateQueries({ queryKey: ["runs"] });
+                    queryClient.invalidateQueries({
+                        queryKey: ["equipmentList"],
+                    });
+                    toast.success(
+                        `New run from ${values.localDate} added successfully`
+                    );
+                    // Single uploaded file: directly go to run details modal
+                    if (fileContents.length === 1) {
+                        navigate(`runs/${week}/${day}/${run.id}`);
                     }
                 } catch (error) {
                     toast.error(`Error adding run: ${error.message}`);

@@ -1,12 +1,13 @@
 import { useParams, useOutletContext, useNavigate } from "react-router";
-import { updateTrainingSchedule } from "@/data";
+import { workoutsApi } from "@/data";
+import { toWorkoutPayload } from "@/lib/journalAdapter";
 import { useState } from "react";
 import { toast } from "react-toastify";
 import { verifyScheduleDetailsInput } from "@/lib";
 
 export const useScheduleDetails = () => {
   const { week, day } = useParams();
-  const { schedule, handleSetSchedule } = useOutletContext();
+  const { schedule, handleSetWorkout, handleRemoveWorkout } = useOutletContext();
 
   // set the formData to the training day object of the selected day
   const trainingDay = schedule.weeks[week].days[day];
@@ -29,11 +30,16 @@ export const useScheduleDetails = () => {
     if (!handleInputVerification()) return;
     try {
       setIsUpdating(true);
-      const updatedTrainingDayData = { ...schedule };
-      updatedTrainingDayData.weeks[week].days[day] = formData;
-
-      handleSetSchedule(updatedTrainingDayData);
-      await updateTrainingSchedule(schedule, calendarId);
+      const values = toWorkoutPayload(formData);
+      handleSetWorkout(
+        trainingDay._id
+          ? await workoutsApi.update(trainingDay._id, values)
+          : await workoutsApi.create({
+              ...values,
+              date: trainingDay.date,
+              journalId: calendarId,
+            })
+      );
 
       toast.success("Training Day updated successfully");
       navigate(-1);
@@ -54,11 +60,10 @@ export const useScheduleDetails = () => {
 
       setIsUpdating(true);
 
-      const updatedTrainingDayData = { ...schedule };
-      // restore day object to initial state (carrying only the date)
-      updatedTrainingDayData.weeks[week].days[day] = { date: trainingDay.date };
-      handleSetSchedule(updatedTrainingDayData);
-      await updateTrainingSchedule(schedule, calendarId);
+      if (trainingDay._id) {
+        await workoutsApi.remove(trainingDay._id);
+        handleRemoveWorkout(trainingDay._id);
+      }
       toast.success("Scheduled Training deleted successfully");
       navigate(-1);
     } catch (error) {

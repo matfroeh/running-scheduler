@@ -25,7 +25,7 @@ const FormEquipmentStats = ({ formData, onChange }) => {
                     <option defaultValue="active" value="active">
                         Active
                     </option>
-                    <option value="inactive">Inactive</option>
+                    <option value="retired">Retired</option>
                 </select>
             </div>
             <div>

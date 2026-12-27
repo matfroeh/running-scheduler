@@ -1,31 +1,27 @@
-import { getAllRuns } from "@/data";
+import { journalsApi, runsApi } from "@/data";
+import { toRunCalendar } from "@/lib/journalAdapter";
 
 export const overviewLoader = (queryClient) => async () => {
-const query = getAllRunsQuery();
-return queryClient.getQueryData(query.queryKey) ?? (await queryClient.fetchQuery(query));
+  const query = getAllRunsQuery();
+  return (
+    queryClient.getQueryData(query.queryKey) ??
+    (await queryClient.fetchQuery(query))
+  );
 };
 
+// Returns one run calendar per journal
 export const getAllRunsQuery = () => ({
   queryKey: ["runs"],
   queryFn: async () => {
-    const loadedRuns = getAllRuns()
-    return loadedRuns;
+    const [journals, runs] = await Promise.all([
+      journalsApi.list(),
+      runsApi.list(),
+    ]);
+    return journals.map((journal) =>
+      toRunCalendar(
+        journal,
+        runs.filter((run) => run.journalId === journal.id)
+      )
+    );
   },
 });
-
-
-// without react-query:
-// export const overviewLoader = async () => {
-//   try {
-//     const loadedRuns = await getAllRuns();
-
-//     return {
-//       loadedRuns,
-//     };
-//   } catch (error) {
-//     console.error(error);
-//     return {
-//       loadedRuns: {},
-//     };
-//   }
-// };

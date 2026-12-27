@@ -1,25 +1,24 @@
 import { useState, useEffect } from "react";
-import {
-  updateEquipment,
-  getEquipmentListFromUser,
-  updateRunCalendar,
-} from "@/data";
+import { equipmentApi, runsApi } from "@/data";
+import { toRunPayload } from "@/lib/journalAdapter";
 import { useParams, useOutletContext, useNavigate } from "react-router";
-import { useAuth } from "@/context";
 import { verifyRunDetailsInput } from "@/lib";
+import { useQueryClient } from "@tanstack/react-query";
 import { toast } from "react-toastify";
 
 export const useRunDetails = () => {
   const { week, day } = useParams();
-  const { runs, handleSetRuns } = useOutletContext();
+  const { runs, handleSetRun, handleRemoveRun } = useOutletContext();
   const navigate = useNavigate();
-  const { user } = useAuth();
+  const queryClient = useQueryClient();
 
   const run = runs.weeks[week].days[day];
   const calendarId = runs._id;
 
   const [isEditMode, setIsEditMode] = useState(false);
-  const [formData, setFormData] = useState({ ...run });
+  // Changes are kept separately, so that a just uploaded run is shown as soon as it arrives
+  const [changes, setChanges] = useState({});
+  const formData = { ...run, ...changes };
   const [equipmentChanged, setEquipmentChanged] = useState(false);
   const [equipmentList, setEquipmentList] = useState([]);
   const [error, setError] = useState(null);
@@ -30,18 +29,12 @@ export const useRunDetails = () => {
     (item) => item.status === "active"
   );
 
-  // set Equipment as selectedEquipment if it exists in the activeEquipmentList
-  const selectedEquipment = activeEquipmentList.find(
-    (item) => item.name === formData.equipment
-  );
-
   useEffect(() => {
     const fetchEquipmentList = async () => {
       try {
-      const equipmentList = await getEquipmentListFromUser(user.userId);
-      setEquipmentList(equipmentList);
+      setEquipmentList(await equipmentApi.list());
     } catch (error) {
-      toast.error("Error loading Equipment List:", error.message);
+      toast.error(`Error loading Equipment List: ${error.message}`);
     }
     };
     fetchEquipmentList();
@@ -49,13 +42,10 @@ export const useRunDetails = () => {
 
   const handleChange = (e) => {
     const { name, value } = e.target;
-    setFormData({
-      ...formData,
-      [name]: value,
-    });
+    setChanges((prev) => ({ ...prev, [name]: value }));
   };
 
-  // detects changes in equipment to decide whether distance/time needs to be added to the equipment selected; used in the onChange of the Equipment Select field
+  // detects changes in equipment to decide whether the equipment of the run needs to be saved; used in the onChange of the Equipment Select field
   const handleSetEquipmentChanged = (value) => {
     setEquipmentChanged(value);
   };
@@ -63,8 +53,15 @@ export const useRunDetails = () => {
   const toggleEditMode = () => {
     setIsEditMode(!isEditMode);
     if (isEditMode) {
-      setFormData({ ...run });
+      setChanges({});
+      setEquipmentChanged(false);
     }
+  };
+
+  // Overview and equipment usage depend on the runs
+  const refreshTotals = () => {
+    queryClient.invalidateQueries({ queryKey: ["runs"] });
+    queryClient.invalidateQueries({ queryKey: ["equipmentList"] });
   };
 
   const update = async () => {
@@ -72,22 +69,19 @@ export const useRunDetails = () => {
 
     try {
       setIsUpdating(true);
-      const updatedRunningData = { ...runs };
-      updatedRunningData.weeks[week].days[day] = formData;
-
-      handleSetRuns(updatedRunningData);
-      await updateRunCalendar(runs, calendarId);
-
-      // update the equipment distance if it still exists as an active equipment in the equipmentList & only if the equipment has changed
-      if (selectedEquipment && equipmentChanged) {
-        const distanceToAdd = formData.distance || 0;
-        const durationToAdd = formData.duration || 0;
-        const updatedEquipment = { ...selectedEquipment };
-        updatedEquipment.distance += Math.round((parseFloat(distanceToAdd) * 100)) / 100;
-        updatedEquipment.time += Math.round((durationToAdd / 3600) * 100) / 100;
-
-        updateEquipment(user.userId, selectedEquipment._id, updatedEquipment);
-      }
+      const values = toRunPayload(formData);
+      if (equipmentChanged)
+        values.equipmentIds = formData.equipmentId ? [formData.equipmentId] : [];
+      handleSetRun(
+        run._id
+          ? await runsApi.update(run._id, values)
+          : await runsApi.create({
+              ...values,
+              localDate: run.date,
+              journalId: calendarId,
+            })
+      );
+      refreshTotals();
       toast.success("Run updated successfully.");
       navigate(-1);
     } catch (error) {
@@ -107,11 +101,11 @@ export const useRunDetails = () => {
 
       setIsUpdating(true);
 
-      const updatedRunningData = { ...runs };
-      updatedRunningData.weeks[week].days[day] = { date: run.date };
-      // console.log(updatedRunningData.weeks[week].days[day]);
-      handleSetRuns(updatedRunningData);
-      await updateRunCalendar(runs, calendarId);
+      if (run._id) {
+        await runsApi.remove(run._id);
+        handleRemoveRun(run._id);
+        refreshTotals();
+      }
       toast.success("Run deleted successfully.");
       navigate(-1);
     } catch (error) {

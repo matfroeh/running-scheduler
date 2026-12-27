@@ -5,9 +5,8 @@ export const calculateWeeklySummary = (scheduleWeek, runningWeek) => {
     const totalDistancePlanned = Object.keys(scheduleWeek.days).reduce(
         (acc, day) => {
             if (
-                hasExcludedWorkoutType(
-                    scheduleWeek.days[day] || !scheduleWeek.days[day].distance
-                )
+                hasExcludedWorkoutType(scheduleWeek.days[day]) ||
+                !scheduleWeek.days[day].distance
             ) {
                 return acc;
             }

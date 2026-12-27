@@ -112,7 +112,7 @@ const RunDetailsStatsAndForms = ({
           <strong>Equipment: </strong>
           {isEditMode ? (
             <EquipmentSelector
-              equipment={formData.equipment}
+              equipmentId={formData.equipmentId}
               handleEquipmentChange={handleEquipmentChange}
               activeEquipmentList={activeEquipmentList}
             />
