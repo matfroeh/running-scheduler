@@ -1,9 +1,9 @@
 import { useState, useCallback } from "react";
-import { useAuth } from "@/context";
 import { useOutletContext, useNavigate } from "react-router";
 import { toast } from "react-toastify";
-import { createEquipment } from "@/data";
-import { uploadImage, dateToDatePickerFormat } from "@/lib/utils";
+import { equipmentApi, uploadImage } from "@/data";
+import { toEquipmentItem, toEquipmentPayload } from "@/lib/journalAdapter";
+import { dateToDatePickerFormat } from "@/lib/utils";
 import { verifyEquipmentInput } from "@/lib";
 
 export const useEquipmentForm = () => {
@@ -23,43 +23,31 @@ export const useEquipmentForm = () => {
     const [imageUrl, setImageUrl] = useState(null);
     const [isUpdating, setIsUpdating] = useState(false);
 
-    const { user } = useAuth();
     const { handleSetEquipmentList } = useOutletContext();
     const navigate = useNavigate();
 
     const handleCreate = async () => {
         if (!verifyEquipmentInput(formData, setError)) return;
 
-        let imageId = null;
         try {
             setIsUpdating(true);
 
-            if (selectedFile) {
-                imageId = await handleImageUpload();
-                if (!imageId) throw new Error("Error uploading image");
-            }
-            const newEquipment = { ...formData, image: imageId };
-            const addedEquipment = await createEquipment(
-                user.userId,
-                newEquipment
+            const image = selectedFile
+                ? await uploadImage(selectedFile, formData.name)
+                : null;
+            const addedEquipment = toEquipmentItem(
+                await equipmentApi.create(
+                    toEquipmentPayload({ ...formData, image })
+                )
             );
-
-            if (addedEquipment.error) throw new Error(addedEquipment.error);
-            handleSetEquipmentList((prev) => [...prev, addedEquipment]);
+            handleSetEquipmentList((prev) => [...(prev ?? []), addedEquipment]);
             toast.success("Equipment successfully created");
             navigate(-1);
         } catch (error) {
             toast.error(`Error creating equipment: ${error.message}`);
-            setIsUpdating(false);
         } finally {
             setIsUpdating(false);
         }
-    };
-
-    const handleImageUpload = async () => {
-        const data = await uploadImage(selectedFile, user, formData.name);
-        setSelectedFile(null);
-        return data;
     };
 
     const handleChange = useCallback(

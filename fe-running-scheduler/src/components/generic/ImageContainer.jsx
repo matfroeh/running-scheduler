@@ -1,14 +1,11 @@
-import { arrayBufferToBase64 } from "@/lib/utils";
-
+// image: URL of the saved image, imageUrl: preview of a newly selected file
 const ImageContainer = ( {imageUrl, image, placeholder = "/shoe-colorful-placeholder.png"} ) => {  
   return (
     <>
       {!imageUrl && image && (
         <img
-          src={`data:${image.img.contentType};base64,${arrayBufferToBase64(
-            image.img.data.data
-          )}`}
-          alt={image.name}
+          src={image}
+          alt=""
           className="rounded-lg object-scale-down max-h-36"
         />
       )}

@@ -1,5 +1,3 @@
-import { postImageToApi } from "@/data";
-
 export const readMultipleFiles = (event) => {
   const files = event.target.files;
   const readers = [];
@@ -17,20 +15,6 @@ export const readMultipleFiles = (event) => {
   });
 
   return readers;
-};
-
-// ToDo: Not sure where to put this function optimally
-export const uploadImage = async (selectedFile, user, imageName) => {
-  const controller = new AbortController();
-  const signal = controller.signal;
-
-  const formData = new FormData();
-  formData.append("image", selectedFile);
-  formData.append("userId", user.userId);
-  formData.append("name", imageName);
-  const imageId = await postImageToApi(formData, signal);
-  controller.abort();
-  return imageId;
 };
 
 export const imageChange = async (e, setImageUrl, setSelectedFile) => {

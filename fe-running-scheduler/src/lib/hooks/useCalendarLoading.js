@@ -1,12 +1,13 @@
-import { useState, useCallback } from "react";
+import { useState, useCallback, useMemo } from "react";
 import { useNavigate, useOutletContext, useParams } from "react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { getTrainingScheduleById, getRunsById } from "@/data";
+import { journalsApi } from "@/data";
+import { toCalendars } from "@/lib/journalAdapter";
+
+export const journalQueryKey = (journalId) => ["journal", journalId];
 
 // This hook is used to load the schedule and runs data for the calendar view and to handle the cycling through the calendars
 export const useCalendarLoading = () => {
-  // console.log("useCalendarLoading");
-
   // carries the information about the order of the calendars fetched by the RootLayout's calendarIndexLoader and of the currentIndex, which is the index of the calendar that encloses today's date
   const { calendarIndexList, currentIndex, handleAddCalendarToMetaDataList } = useOutletContext();
   const { calendarId } = useParams();
@@ -14,46 +15,28 @@ export const useCalendarLoading = () => {
   const navigate = useNavigate();
   const queryClient = useQueryClient();
 
-  // const [loading, setLoading] = useState(true);
   const [calendarIndex, setCalendarIndex] = useState(
     calendarIndexList.indexOf(calendarId) !== -1
       ? calendarIndexList.indexOf(calendarId)
       : currentIndex
   );
 
-  // Changing to using react-query to fetch the data
+  // The cache holds the journal as delivered by the API: { ..., runs: [], workouts: [] }
   const {
-    data: schedule,
-    isLoading: scheduleLoading,
-    error: scheduleError,
+    data: journal,
+    isLoading: loading,
+    error: errors,
   } = useQuery({
-    queryKey: ["trainingSchedule", calendarId],
-    queryFn: () => getTrainingScheduleById(calendarId),
-    // logging is not working; maybe because is is already resolved due to the data: option?
-    onSuccess: () => {
-      console.log('useQuery "Schedule" was called successfully');
-    },
+    queryKey: journalQueryKey(calendarId),
+    queryFn: () => journalsApi.get(calendarId),
     enabled: !!calendarId, // Only fetch when calendarId is available
   });
 
-  const {
-    data: runs,
-    isLoading: runsLoading,
-    error: runsError,
-  } = useQuery({
-    queryKey: ["runs", calendarId],
-    queryFn: () => getRunsById(calendarId),
-    onSuccess: () => {
-      // console.log('useQuery "Runs" was called successfully');
-    },
-    enabled: !!calendarId,
-  });
+  const { schedule, runs } = useMemo(
+    () => (journal ? toCalendars(journal) : {}),
+    [journal]
+  );
 
-  // Apply loading states for the calendar and runs
-  const isLoading = scheduleLoading || runsLoading;
-  const errors = scheduleError || runsError;
-
-  // setLoading not necessary anymore as with react-query the loading state works as expected
   const showCurrentCalendar = useCallback(() => {
     if (calendarIndex === currentIndex) {
       return;
@@ -76,28 +59,38 @@ export const useCalendarLoading = () => {
     }
   }, [calendarIndex, calendarIndexList, navigate]);
 
-
-  // Setter functions using react-query
-  const handleSetSchedule = useCallback(
-    (newSchedule) => {
-      queryClient.setQueryData(["trainingSchedule", calendarId], newSchedule);
-    },
+  // Updates one list ("runs" or "workouts") of the cached journal
+  const updateList = useCallback(
+    (list, update) =>
+      queryClient.setQueryData(
+        journalQueryKey(calendarId),
+        (prev) => prev && { ...prev, [list]: update(prev[list]) }
+      ),
     [queryClient, calendarId]
   );
 
-  const handleSetRuns = useCallback(
-    (newRuns) => {
-      queryClient.setQueryData(["runs", calendarId], newRuns);
-    },
-    [queryClient, calendarId]
-  );
+  // Setter functions for the runs and workouts returned by the API after saving
+  const setters = useMemo(() => {
+    const save = (list) => (entry) =>
+      updateList(list, (prev) => [
+        ...prev.filter((item) => item.id !== entry.id),
+        entry,
+      ]);
+    const remove = (list) => (id) =>
+      updateList(list, (prev) => prev.filter((item) => item.id !== id));
+    return {
+      handleSetRun: save("runs"),
+      handleRemoveRun: remove("runs"),
+      handleSetWorkout: save("workouts"),
+      handleRemoveWorkout: remove("workouts"),
+    };
+  }, [updateList]);
 
   return {
-    loading: isLoading,
+    loading,
     schedule,
-    handleSetSchedule,
     runs,
-    handleSetRuns,
+    setters,
     errors,
     cyclingProps: {
       showCurrentCalendar,
@@ -110,39 +103,3 @@ export const useCalendarLoading = () => {
     handleAddCalendarToMetaDataList,
   };
 };
-
-
-  // Old way of fetching the data
-  //
-  // const [schedule, setSchedule] = useState(null);
-  // const [runs, setRuns] = useState(null);
-  //
-  // useEffect(() => {
-  //   if (!calendarId) {
-  //     setLoading(false);
-  //     return;
-  //   }
-  //   async function fetchData() {
-  //     //   console.log("useEffect fetching", calendarId);
-  //     const schedule = await getTrainingScheduleById(calendarId);
-  //     const runs = await getRunsById(calendarId);
-  //     setSchedule(schedule);
-  //     setRuns(runs);
-  //   }
-  //   fetchData();
-  //   setLoading(false);
-
-  //   return () => {
-  //     setSchedule(null);
-  //     setRuns(null);
-  //   };
-  // }, [calendarId]);
-
-  // Old setters with useState, useEffect
-  // const handleSetRuns = useCallback((newRuns) => {
-  //   setRuns(newRuns);
-  // }, []);
-
-  // const handleSetSchedule = useCallback((newSchedule) => {
-  //   setSchedule(newSchedule);
-  // }, []);

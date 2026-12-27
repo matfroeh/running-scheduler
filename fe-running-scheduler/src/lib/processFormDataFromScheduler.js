@@ -203,45 +203,5 @@ export function processFormDataFromScheduler(data) {
     return trainingBlock;
   };
 
-  const newSchedule = createTrainingBlockJson(
-    trainingBlockParameters,
-    weeks
-  );
-  const newRuns = createRunDataTemplate(newSchedule);
-
-  return { newSchedule, newRuns };
+  return createTrainingBlockJson(trainingBlockParameters, weeks);
 }
-
-// Creates the template for the later insertion of the running data (uploaded gpx files)
-// based on the TrainingBlockData
-// By that, the process simplifies as follows:
-// 1. from the gpx get the date
-// 2. find the week and day that corresponds to the date
-// 3. insert the extracted gpx data by simply accessing runData.weeks[week].days[day].date
-// the run data will be a react state (separate from the training block data) and will update accordingly
-
-export const createRunDataTemplate = (trainingBlockData) => {
-  let runDataTemplate = {
-    meta: {
-      //   blockId: trainingBlockData.blockId, // we will have this later when implementing the DB
-      startDate: trainingBlockData.meta.startDate,
-      endDate: trainingBlockData.meta.endDate,
-      title: trainingBlockData.meta.title,
-      weeks: trainingBlockData.meta.weeks,
-    },
-  };
-
-  runDataTemplate["weeks"] = {};
-  for (const week in trainingBlockData.weeks) {
-    if (week !== "meta") {
-      runDataTemplate.weeks[week] = {};
-      runDataTemplate.weeks[week]["days"] = {};
-      for (const day in trainingBlockData.weeks[week]["days"]) {
-        runDataTemplate.weeks[week]["days"][day] = {
-          date: trainingBlockData.weeks[week]["days"][day].date,
-        };
-      }
-    }
-  }
-  return runDataTemplate;
-};

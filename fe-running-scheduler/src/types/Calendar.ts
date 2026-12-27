@@ -1,5 +1,5 @@
 export type RunDay = {
-  _id: string;
+  _id?: string;
   date: string;
   name: string;
   distance: number;
@@ -13,6 +13,7 @@ export type RunDay = {
   velocityArray: number[];
   comments: string;
   equipment: string;
+  equipmentId?: string;
   effort: number;
 };
 

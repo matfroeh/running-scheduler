@@ -1,4 +1,5 @@
 import { Link, Outlet } from "react-router";
+import { getImageUrl } from "@/data";
 import { useEquipmentData } from "@/lib/hooks";
 import { EquipmentCard } from "@/components/Equipment";
 import { Loading } from "@/components/generic";
@@ -11,7 +12,6 @@ const EquipmentModal = () => {
         handleSetEquipmentList,
         loading,
         errors,
-        images,
         openEquipmentDetails,
     } = useEquipmentData();
 
@@ -37,7 +37,7 @@ const EquipmentModal = () => {
                         <EquipmentCard
                             key={equipment._id}
                             equipment={equipment}
-                            image={images[equipment._id]}
+                            image={getImageUrl(equipment.image)}
                             onClick={() => openEquipmentDetails(equipment._id)}
                         />
                     ))}

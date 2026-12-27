@@ -15,7 +15,7 @@ const defaultAvgRunData: AvgRunData = {
 export const getSummaryFromRunDataArray = (runData: RunData[]): AvgRunData => {
     if (runData.length === 0) return defaultAvgRunData;
 
-    let avgRunData = defaultAvgRunData;
+    const avgRunData = { ...defaultAvgRunData };
 
     avgRunData.numberOfWeeks = getNumberOfWeeks(
         runData[0].date,

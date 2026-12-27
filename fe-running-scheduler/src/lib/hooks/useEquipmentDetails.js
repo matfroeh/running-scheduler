@@ -1,97 +1,67 @@
 import { useState, useEffect, useCallback } from "react";
 import { useParams, useNavigate, useOutletContext } from "react-router";
 import { toast } from "react-toastify";
-import {
-  deleteEquipmentFromUserList,
-  updateEquipment,
-  getEquipmentById,
-  getImageByIdFromApi,
-  deleteImageById,
-} from "@/data";
-import { useAuth } from "@/context";
-// ToDo: needs to put somewhere else in the folder structure
-import { uploadImage } from "@/lib/utils";
+import { equipmentApi, getImageUrl, uploadImage } from "@/data";
+import { toEquipmentItem, toEquipmentPayload } from "@/lib/journalAdapter";
 import { verifyEquipmentInput } from "@/lib";
 
 export const useEquipmentDetails = (handleSetLoading) => {
   const { equipmentId } = useParams();
-  const { user } = useAuth();
   const { handleSetEquipmentList } = useOutletContext();
   const navigate = useNavigate();
 
+  const [original, setOriginal] = useState({});
   const [formData, setFormData] = useState({});
   const [selectedFile, setSelectedFile] = useState(null);
   const [imageUrl, setImageUrl] = useState(null);
-  const [imageId, setImageId] = useState("");
   const [error, setError] = useState(null);
-  const [image, setImage] = useState();
   const [isUpdating, setIsUpdating] = useState(false);
 
   useEffect(() => {
-    const controller = new AbortController();
-    const signal = controller.signal;
+    let ignore = false;
 
     const loadDetails = async () => {
       try {
-        const data = await getEquipmentById(user.userId, equipmentId);
-        setFormData(data);
-
-        const imageId = data.image;
-
-        if (imageId) {
-          setImageId(imageId);
-          const fetchImage = async () => {
-            try {
-              const data = await getImageByIdFromApi(imageId, signal);
-              setImage(data);
-            } catch (error) {
-              console.error(error);
-            }
-          };
-          fetchImage();
-        }
+        const item = toEquipmentItem(await equipmentApi.get(equipmentId));
+        if (ignore) return;
+        setOriginal(item);
+        setFormData(item);
       } catch (error) {
         console.error(error);
-        handleSetLoading(false);
       } finally {
-        handleSetLoading(false);
+        if (!ignore) handleSetLoading(false);
       }
     };
 
     loadDetails();
 
     return () => {
-      controller.abort();
+      ignore = true;
     };
-  }, [user, equipmentId]);
+  }, [equipmentId]);
 
   const handleUpdate = async () => {
     if (!verifyEquipmentInput(formData, setError)) return;
 
-    let newImageId = null;
-
     try {
       setIsUpdating(true);
-
-      // upload new image, get new image id, and delete old image (ToDo: avoid in future by simply updating image)
-      if (selectedFile) {
-        newImageId = await handleImageUpload();
-        if (!newImageId) throw new Error("Error uploading image");
-        handleDeleteOldImage(imageId);
-      }
-      // if no image change or image upload failed, use old image id
-      const updatedData = { ...formData, image: newImageId || formData.image };
-      const res = await updateEquipment(user.userId, equipmentId, updatedData);
-
-      if (res.error) throw new Error(res.error);
+      // The backend deletes the replaced image
+      const image = selectedFile
+        ? await uploadImage(selectedFile, formData.name)
+        : formData.image;
+      const updated = toEquipmentItem(
+        await equipmentApi.update(
+          equipmentId,
+          toEquipmentPayload({ ...formData, image }, original)
+        )
+      );
       handleSetEquipmentList((prev) =>
-        prev.map((item) => (item._id === equipmentId ? updatedData : item))
+        prev?.map((item) => (item._id === equipmentId ? updated : item))
       );
       toast.success("Equipment updated successfully");
       navigate(-1);
     } catch (error) {
       toast.error(`Error: ${error.message}`);
-      setIsUpdating(false);
     } finally {
       setIsUpdating(false);
     }
@@ -103,19 +73,14 @@ export const useEquipmentDetails = (handleSetLoading) => {
 
     try {
       setIsUpdating(true);
-      await deleteEquipmentFromUserList(user.userId, equipmentId);
-
-      if (imageId) {
-        await deleteImageById(imageId);
-      }
+      await equipmentApi.remove(equipmentId);
       handleSetEquipmentList((prev) =>
-        prev.filter((item) => item._id !== equipmentId)
+        prev?.filter((item) => item._id !== equipmentId)
       );
       toast.success("Deleted successfully");
       navigate(-1);
     } catch (error) {
       toast.error(`Error deleting equipment: ${error.message}`);
-      setIsUpdating(false);
     } finally {
       setIsUpdating(false);
     }
@@ -132,12 +97,6 @@ export const useEquipmentDetails = (handleSetLoading) => {
     [formData]
   );
 
-  const handleDeleteOldImage = useCallback(async (imageId) => {
-    if (imageId) {
-      await deleteImageById(imageId);
-    }
-  }, []);
-
   const handleImageChange = useCallback(async (e) => {
     const file = e.target.files[0];
     const reader = new FileReader();
@@ -148,13 +107,6 @@ export const useEquipmentDetails = (handleSetLoading) => {
     setSelectedFile(file);
   }, []);
 
-  // returns the image id
-  const handleImageUpload = async () => {
-    const data = await uploadImage(selectedFile, user, formData.name);
-    setSelectedFile(null);
-    return data;
-  };
-
   return {
     formData,
     handleChange,
@@ -163,7 +115,7 @@ export const useEquipmentDetails = (handleSetLoading) => {
     handleDelete,
     handleImageChange,
     imageUrl,
-    image,
+    image: getImageUrl(formData.image),
     isUpdating,
   };
 };

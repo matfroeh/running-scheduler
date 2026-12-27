@@ -8,7 +8,6 @@ import {
 import { Loading } from "@/components/generic";
 import { ErrorPage } from "@/components/misc";
 // import { JsonFileHandler } from "@/components/misc";
-// import { convertToNewModel } from "@/lib/utils/convertToNewModel";
 
 const CalendarView = () => {
     // Custom hook for toggling the notes and schedule in the calendar view
@@ -26,8 +25,7 @@ const CalendarView = () => {
         schedule,
         runs,
         errors,
-        handleSetSchedule,
-        handleSetRuns,
+        setters,
         cyclingProps,
         handleAddCalendarToMetaDataList,
     } = useCalendarLoading();
@@ -36,16 +34,7 @@ const CalendarView = () => {
     // console.log("runs", runs);
 
     // Custom hook for handling saving the newly created schedule
-    useSaveNewSchedule(
-        handleSetSchedule,
-        handleSetRuns,
-        handleAddCalendarToMetaDataList
-    );
-
-    // if (runs) {
-    //   const newModel = convertToNewModel(runs, schedule);
-    //   console.log("newModel", newModel);
-    // }
+    useSaveNewSchedule(handleAddCalendarToMetaDataList);
 
     if (errors) {
         return <ErrorPage />;
@@ -56,7 +45,7 @@ const CalendarView = () => {
             <CalendarBar
                 title={runs?.meta?.title}
                 runs={runs}
-                handleSetRuns={handleSetRuns}
+                handleSetRun={setters.handleSetRun}
                 cyclingProps={cyclingProps}
                 toggleNotes={toggleNotes}
                 toggleSchedule={toggleSchedule}
@@ -77,9 +66,8 @@ const CalendarView = () => {
                 <Outlet
                     context={{
                         runs,
-                        handleSetRuns,
                         schedule,
-                        handleSetSchedule,
+                        ...setters,
                     }}
                 />
                 {/* <JsonFileHandler

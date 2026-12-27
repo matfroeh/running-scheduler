@@ -12,7 +12,7 @@ import { navBarGradient } from "@/components/misc/tailwind-classes";
 const CalendarBar = ({
     title,
     runs,
-    handleSetRuns,
+    handleSetRun,
     cyclingProps: {
         showPreviousCalendar,
         showCurrentCalendar,
@@ -31,7 +31,7 @@ const CalendarBar = ({
     // This hook processes the gpx data and sets the new running data
     const { handleGpxFileChange, isLoading } = useProcessGpxData(
         runs,
-        handleSetRuns
+        handleSetRun
     );
     // console.log("CalendarBar loading", loading);
 
