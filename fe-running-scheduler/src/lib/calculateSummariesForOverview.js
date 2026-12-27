@@ -1,86 +1,29 @@
 import { hasExcludedWorkoutType } from "@/lib";
 
+// All runs of a week that count for the statistics. A day can have several runs.
+const getCountedRuns = (runningWeek) =>
+    Object.values(runningWeek.days)
+        .flatMap((day) => day.runs)
+        .filter((run) => !hasExcludedWorkoutType(run));
+
+const sum = (runs, getValue) =>
+    runs.reduce((acc, run) => acc + (getValue(run) || 0), 0);
+
 export const calculateSummariesForOverview = (runningWeek) => {
-    const totalDistanceRun = Object.keys(runningWeek.days).reduce(
-        (acc, day) => {
-            if (hasExcludedWorkoutType(runningWeek.days[day])) {
-                return acc;
-            }
-            if (runningWeek.days[day].distance) {
-                acc += parseFloat(runningWeek.days[day].distance);
-            }
-            return parseFloat(acc);
-        },
-        0
-    );
+    const runs = getCountedRuns(runningWeek);
+    const totalDistanceRun = sum(runs, (run) => run.distance);
+    const totalTime = sum(runs, (run) => run.duration);
 
-    const totalTime = Object.keys(runningWeek.days).reduce((acc, day) => {
-        if (hasExcludedWorkoutType(runningWeek.days[day])) {
-            return acc;
-        }
-        if (runningWeek.days[day].duration > 0) {
-            acc += parseInt(runningWeek.days[day].duration);
-        }
-        return acc;
-    }, 0);
-
-    // time weighted average heart rate
-    const getAvgHr = () => {
-        let avg_hr = Object.keys(runningWeek.days).reduce(
-            (acc, day) => {
-                if (hasExcludedWorkoutType(runningWeek.days[day])) {
-                    return acc;
-                }
-                if (parseInt(runningWeek.days[day].avg_hr)) {
-                    acc.days += 1;
-                    acc.hr +=
-                        parseInt(runningWeek.days[day].avg_hr) *
-                        parseInt(runningWeek.days[day].duration);
-                }
-                return acc;
-            },
-            { days: 0, hr: 0 }
-        );
-        if (avg_hr.days > 0) {
-            return avg_hr.hr / totalTime;
-            // return avg_hr.hr / avg_hr.days;
-        }
-        return null;
-    };
-
-    // time weighted average effort
-    const getEffort = () => {
-        let totalEffort = Object.keys(runningWeek.days).reduce(
-            (acc, day) => {
-                if (hasExcludedWorkoutType(runningWeek.days[day])) {
-                    return acc;
-                }
-                if (runningWeek.days[day].effort) {
-                    acc.days += 1;
-                    acc.effort +=
-                        parseInt(runningWeek.days[day].effort) *
-                        parseInt(runningWeek.days[day].duration);
-                }
-                return acc;
-            },
-            { days: 0, effort: 0 }
-        );
-        if (totalEffort.days > 0) {
-            return totalEffort.effort / totalTime;
-            // return totalEffort.effort / totalEffort.days
-        }
-        return null;
-    };
-
-    const avgPace = parseFloat(totalTime / 60 / totalDistanceRun).toFixed(2);
-    const avg_hr = getAvgHr();
-    const avgEffort = getEffort();
+    const getTimeWeightedAverage = (name) =>
+        runs.some((run) => run[name])
+            ? sum(runs, (run) => run[name] * run.duration) / totalTime
+            : null;
 
     return {
         totalDistanceRun,
         totalTime,
-        avgPace,
-        avg_hr,
-        avgEffort,
+        avgPace: parseFloat(totalTime / 60 / totalDistanceRun).toFixed(2),
+        avg_hr: getTimeWeightedAverage("avg_hr"),
+        avgEffort: getTimeWeightedAverage("effort"),
     };
 };
