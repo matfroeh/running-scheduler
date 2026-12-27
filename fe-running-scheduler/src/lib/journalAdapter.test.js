@@ -21,8 +21,8 @@ test("places entries on the right day across the change to summer time", () => {
   assert.equal(runs.meta.weeks, 2);
   assert.deepEqual(Object.keys(runs.weeks), ["week1", "week2"]);
   assert.deepEqual(Object.keys(runs.weeks.week1.days), ["day1", "day2", "day3", "day4", "day5", "day6", "day0"]);
-  assert.equal(runs.weeks.week1.days.day0._id, "r1");
-  assert.deepEqual(runs.weeks.week2.days.day1, { date: "2025-03-31" });
+  assert.equal(runs.weeks.week1.days.day0.runs[0]._id, "r1");
+  assert.deepEqual(runs.weeks.week2.days.day1, { date: "2025-03-31", runs: [] });
   assert.equal(schedule.weeks.week2.days.day1.distance, 8);
   assert.equal(schedule.weeks.week2.days.day0.date, "2025-04-06");
 });
@@ -30,8 +30,17 @@ test("places entries on the right day across the change to summer time", () => {
 test("editable values survive the way to the components and back", () => {
   const { schedule, runs } = toCalendars(journal);
   const { title, type, notes, distance, heartRate, effort } = run;
-  assert.deepEqual(toRunPayload(runs.weeks.week1.days.day0), { title, type, notes, distance, heartRate, effort });
+  assert.deepEqual(toRunPayload(runs.weeks.week1.days.day0.runs[0]), { title, type, notes, distance, heartRate, effort });
   assert.deepEqual(toWorkoutPayload(schedule.weeks.week2.days.day1), { type: "Easy Run", description: null, distance: 8000 });
+});
+
+test("a day can have several runs, sorted by start time", () => {
+  const at = (id, startedAt) => ({ ...run, id, startedAt });
+  const { runs } = toCalendars({
+    ...journal,
+    runs: [at("manual", null), at("evening", "2025-03-30T17:00:00.000Z"), at("morning", "2025-03-30T06:00:00.000Z")],
+  });
+  assert.deepEqual(runs.weeks.week1.days.day0.runs.map((r) => r._id), ["morning", "evening", "manual"]);
 });
 
 test("accepts values from input fields", () => {

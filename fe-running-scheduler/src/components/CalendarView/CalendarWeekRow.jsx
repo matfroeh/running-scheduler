@@ -30,10 +30,6 @@ const CalendarWeekRow = ({
     navigate(`schedule/${weekNumber}/${day}/${id ?? "new"}`);
   };
 
-  const runDataByDay = (day) => {
-    return runningDataWeek.days[day];
-  };
-
   return (
     <>
       <div className="ml-0.5 md:hidden">
@@ -48,6 +44,7 @@ const CalendarWeekRow = ({
         </div>
       </div>
       {Object.entries(scheduleDataWeek.days).map(([day, data]) => {
+        const { runs } = runningDataWeek.days[day];
         return (
           <div key={day} className="flex flex-col justify-start">
             <div
@@ -70,14 +67,28 @@ const CalendarWeekRow = ({
                 ></div>
               </>
             )}
-            <RunCard
-              data={runDataByDay(day)}
-              openRunCard={() =>
-                openRunCard(runDataByDay(day)._id, weekNumber, day)
-              }
-              notes={notes}
-              hideSchedule={hideSchedule}
-            />
+            <div className="flex flex-col gap-1">
+              {/* An empty card allows to add a run by hand */}
+              {(runs.length ? runs : [{ date: data.date }]).map((run) => (
+                <RunCard
+                  key={run._id ?? "new"}
+                  data={run}
+                  openRunCard={() => openRunCard(run._id, weekNumber, day)}
+                  notes={notes}
+                  hideSchedule={hideSchedule}
+                />
+              ))}
+              {runs.length > 0 && (
+                <button
+                  className="btn btn-ghost btn-xs mx-0.5 max-w-40 opacity-40 hover:opacity-100"
+                  title="Add another run"
+                  aria-label={`Add another run on ${data.date}`}
+                  onClick={() => openRunCard(undefined, weekNumber, day)}
+                >
+                  +
+                </button>
+              )}
+            </div>
           </div>
         );
       })}

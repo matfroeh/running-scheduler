@@ -7,6 +7,9 @@ import { useQueryClient } from "@tanstack/react-query";
 import { toast } from "react-toastify";
 import { useNavigate } from "react-router";
 
+// The backend stores start times without milliseconds
+const toSeconds = (date) => Math.floor(new Date(date).getTime() / 1000);
+
 export const useProcessGpxData = (runningData, handleSetRun) => {
     const [fileContents, setFileContents] = useState([]);
     const [isLoading, setIsLoading] = useState(false);
@@ -29,8 +32,8 @@ export const useProcessGpxData = (runningData, handleSetRun) => {
 
         const processData = async () => {
             setIsLoading(true);
-            // runs saved in this loop: "week/day" -> run, as runningData does not change meanwhile
-            const saved = {};
+            // ids of the runs saved in this loop by start time, as runningData does not change meanwhile
+            const saved = new Map();
             for (const content of fileContents) {
                 try {
                     const newRunningData = processGpxData(content);
@@ -47,29 +50,29 @@ export const useProcessGpxData = (runningData, handleSetRun) => {
                         continue;
                     }
 
-                    const existing =
-                        saved[`${week}/${day}`] ??
-                        runningData.weeks[week].days[day];
-                    // Check if the day already has a run by at least checking the distance
+                    // The same start time means that this run was uploaded before
+                    const startTime = toSeconds(values.startedAt);
+                    const existingId =
+                        saved.get(startTime) ??
+                        runningData.weeks[week].days[day].runs.find(
+                            (run) => toSeconds(run.startedAt) === startTime
+                        )?._id;
                     if (
-                        existing.distance > 0 &&
+                        existingId &&
                         !window.confirm(
-                            `There is already a run on ${values.localDate}. Do you want to overwrite it?`
+                            `This run from ${values.localDate} was already uploaded. Do you want to overwrite it including your notes?`
                         )
                     ) {
                         continue;
                     }
 
-                    const run = existing._id
-                        ? await runsApi.update(existing._id, values, signal)
+                    const run = existingId
+                        ? await runsApi.update(existingId, values, signal)
                         : await runsApi.create(
                               { ...values, journalId: runningData._id },
                               signal
                           );
-                    saved[`${week}/${day}`] = {
-                        _id: run.id,
-                        distance: run.distance,
-                    };
+                    saved.set(startTime, run.id);
                     handleSetRun(run);
                     queryClient.invalidateQueries({ queryKey: ["runs"] });
                     queryClient.invalidateQueries({

@@ -1,6 +1,7 @@
 export type RunDay = {
   _id?: string;
   date: string;
+  startedAt?: string;
   name: string;
   distance: number;
   type: string;
@@ -18,7 +19,7 @@ export type RunDay = {
 };
 
 type Days = {
-  days: { [key: string]: RunDay };
+  days: { [key: string]: { date: string; runs: RunDay[] } };
 };
 
 type Weeks = {

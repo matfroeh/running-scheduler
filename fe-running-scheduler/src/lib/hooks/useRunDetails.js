@@ -7,12 +7,14 @@ import { useQueryClient } from "@tanstack/react-query";
 import { toast } from "react-toastify";
 
 export const useRunDetails = () => {
-  const { week, day } = useParams();
+  const { week, day, runId } = useParams();
   const { runs, handleSetRun, handleRemoveRun } = useOutletContext();
   const navigate = useNavigate();
   const queryClient = useQueryClient();
 
-  const run = runs.weeks[week].days[day];
+  const { date, runs: runsOfDay } = runs.weeks[week].days[day];
+  // Without an existing run (runId "new") saving creates one
+  const run = runsOfDay.find((item) => item._id === runId) ?? { date };
   const calendarId = runs._id;
 
   const [isEditMode, setIsEditMode] = useState(false);

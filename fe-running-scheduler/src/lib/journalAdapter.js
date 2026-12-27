@@ -1,6 +1,7 @@
 // Converts between the API (flat lists, metres, seconds) and the calendar shape used
 // by the components: { _id, meta, weeks: { week1: { days: { day1: {...} } } } } with
 // km, min/km and hours. The week starts with day1 (Monday) and ends with day0 (Sunday).
+// A day of the schedule is the planned workout, a day of the runs is { date, runs: [...] }.
 import dayjs from "dayjs";
 
 const DAY_KEYS = ["day1", "day2", "day3", "day4", "day5", "day6", "day0"];
@@ -29,6 +30,7 @@ const toText = (value) => value || null;
 const toRunDay = (run) => ({
   _id: run.id,
   date: run.localDate,
+  startedAt: run.startedAt ?? undefined,
   name: run.title,
   type: run.type ?? undefined,
   distance: fromUnit(run.distance, 1000, 2),
@@ -62,12 +64,10 @@ export const toMeta = ({ id, title, startDate, endDate }) => ({
   },
 });
 
-// Every day of the journal exists. Days without an entry only have a date.
-// The calendar shows one entry per day: the first one wins.
-const toCalendar = (journal, days) => {
+// Every day of the journal exists. toDay creates it from the date and its entries.
+const toCalendar = (journal, entries, toDay) => {
   const calendar = toMeta(journal);
-  const byDate = new Map();
-  for (const day of days) if (!byDate.has(day.date)) byDate.set(day.date, day);
+  const byDate = Map.groupBy(entries, (entry) => entry.date);
 
   const weeks = {};
   for (let week = 0; week < calendar.meta.weeks; week++) {
@@ -75,7 +75,7 @@ const toCalendar = (journal, days) => {
       days: Object.fromEntries(
         DAY_KEYS.map((key, index) => {
           const date = addDays(journal.startDate, week * 7 + index);
-          return [key, byDate.get(date) ?? { date }];
+          return [key, toDay(date, byDate.get(date) ?? [])];
         })
       ),
     };
@@ -83,11 +83,23 @@ const toCalendar = (journal, days) => {
   return { ...calendar, weeks };
 };
 
+// Runs without a start time come last
+const byStartTime = (a, b) =>
+  (a.startedAt ?? "9").localeCompare(b.startedAt ?? "9");
+
 export const toRunCalendar = (journal, runs) =>
-  toCalendar(journal, runs.map(toRunDay));
+  toCalendar(journal, runs.map(toRunDay), (date, dayRuns) => ({
+    date,
+    runs: dayRuns.sort(byStartTime),
+  }));
 
 export const toCalendars = (journal) => ({
-  schedule: toCalendar(journal, journal.workouts.map(toWorkoutDay)),
+  schedule: toCalendar(
+    journal,
+    journal.workouts.map(toWorkoutDay),
+    // one planned workout per day, without one the day only has a date
+    (date, [workout]) => workout ?? { date }
+  ),
   runs: toRunCalendar(journal, journal.runs),
 });
 
@@ -111,7 +123,7 @@ export const toRunPayload = (day) => ({
   effort: toUnit(day.effort),
 });
 
-// data: result of processGpxData. Replaces everything if the day already has a run
+// data: result of processGpxData. Replaces everything if the run was uploaded before
 export const toUploadedRunPayload = (data) => ({
   ...toRunPayload(data),
   localDate: dayjs(data.date).format("YYYY-MM-DD"),

@@ -21,13 +21,16 @@ export const runDataCollector = (
             const result = findDayObject(i);
             if (result) {
                 const [week, day] = result as [string, string];
-                const run = runDetails(week, day, runningCalendarList[i]);
-
                 // filter out data without distance AND are not of type excluded workout types (e.g. rest, cross-training)
-                if (hasDistance(run) && !hasExcludedWorkoutType(run)) {
-                    runData.push({
-                        ...run,
-                    });
+                const runs = runsOfDay(
+                    week,
+                    day,
+                    runningCalendarList[i]
+                ).filter(
+                    (run) => hasDistance(run) && !hasExcludedWorkoutType(run)
+                );
+                if (runs.length > 0) {
+                    runData.push(...runs);
                     break;
                 }
             }
@@ -61,12 +64,12 @@ export const addDays = (date: Date, days: number): Date => {
     return result;
 };
 
-export const runDetails = (
+export const runsOfDay = (
     week: string,
     day: string,
     runCalendar: RunningCalendar
-): RunDay => {
-    return runCalendar.weeks[week].days[day];
+): RunDay[] => {
+    return runCalendar.weeks[week].days[day].runs;
 };
 
 export const hasDistance = (run: RunDay): boolean => {
