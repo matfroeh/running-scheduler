@@ -1,0 +1,15 @@
+{
+  "name": "migrate-mongo",
+  "private": true,
+  "type": "module",
+  "description": "One-time export of the old MongoDB data",
+  "scripts": {
+    "export": "node --env-file=../../.env export.js",
+    "audit": "node audit.js",
+    "import": "node import.js",
+    "test": "node --test"
+  },
+  "dependencies": {
+    "mongodb": "^8.0.0"
+  }
+}
